@@ -1,0 +1,12 @@
+# salida de compilación (se regenera con android/build-apk.sh)
+android/build/
+
+# copias de los archivos web que el script mete en assets/
+android/src/main/assets/
+
+# clave de depuración local: no se comparte
+android/*.keystore
+
+# firmas sueltas y basura del sistema
+*.idsig
+.DS_Store

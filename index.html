@@ -12,24 +12,23 @@
 
   <header class="hud">
     <div class="stat">
-      <span class="label">Puntos</span>
-      <span class="value" id="score">0</span>
+      <span class="label" id="lbl-1">Puntos</span>
+      <span class="value" id="val-1">0</span>
     </div>
     <div class="stat">
-      <span class="label">Nivel</span>
-      <span class="value" id="level">1</span>
+      <span class="label" id="lbl-2">Nivel</span>
+      <span class="value" id="val-2">1</span>
     </div>
     <div class="stat">
-      <span class="label">Líneas</span>
-      <span class="value" id="lines">0</span>
+      <span class="label" id="lbl-3">Líneas</span>
+      <span class="value" id="val-3">0</span>
     </div>
     <div class="stat">
-      <span class="label">Récord</span>
-      <span class="value" id="best">0</span>
+      <span class="label" id="lbl-4">Récord</span>
+      <span class="value" id="val-4">0</span>
     </div>
     <div class="actions">
-      <button type="button" id="mute" class="icon" aria-label="Activar o silenciar sonido" title="Sonido">🔊</button>
-      <button type="button" id="pause" class="icon" aria-label="Pausa" title="Pausa">⏸</button>
+      <button type="button" id="pause" class="icon ico-pause" aria-label="Pausa" title="Pausa"></button>
     </div>
   </header>
 
@@ -40,9 +39,16 @@
 
         <div class="overlay show" id="overlay">
           <div class="card">
-            <h1>TETRIS</h1>
+            <h1 id="overlay-title">TETRIS</h1>
             <p id="overlay-text">Completa líneas y evita que la pila llegue arriba.</p>
+
+            <div class="modes" id="modes">
+              <button type="button" class="mode is-active" data-mode="marathon">Maratón</button>
+              <button type="button" class="mode" data-mode="sprint">Sprint 40</button>
+            </div>
+
             <button type="button" id="overlay-btn" class="btn" data-action="start">Jugar</button>
+
             <ul class="keys">
               <li><kbd>←</kbd><kbd>→</kbd> mover</li>
               <li><kbd>↓</kbd> bajar</li>
@@ -65,6 +71,10 @@
         <h2>Siguiente</h2>
         <canvas id="next"></canvas>
       </section>
+      <div class="panel-actions">
+        <button type="button" id="mute" class="icon" aria-label="Efectos de sonido" title="Efectos">🔊</button>
+        <button type="button" id="music" class="icon" aria-label="Música" title="Música">♪</button>
+      </div>
     </aside>
   </main>
 
@@ -76,7 +86,7 @@
     <button type="button" data-key="rotccw" aria-label="Girar izquierda">⟲</button>
     <button type="button" data-key="drop" aria-label="Soltar">⤓</button>
     <button type="button" data-key="hold" aria-label="Guardar pieza">⇄</button>
-    <button type="button" data-key="pause" aria-label="Pausa">⏸</button>
+    <button type="button" data-key="pause" class="ico-pause" aria-label="Pausa"></button>
   </div>
 
   <script src="tetris.js"></script>

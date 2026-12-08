@@ -94,6 +94,16 @@ body {
   text-overflow: ellipsis;
 }
 
+/* en sprint el primer hueco muestra el cronómetro y necesita más sitio */
+.hud.is-sprint .stat:first-child {
+  flex: 1.7 1 0;
+}
+
+.hud.is-sprint .stat:first-child .value {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+
 .actions {
   flex: none;
   display: flex;
@@ -210,6 +220,45 @@ body {
   min-height: 0;
 }
 
+.panel-actions {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.panel-actions .icon {
+  flex: 1 1 0;
+  height: 40px;
+  border-radius: 10px;
+}
+
+.icon.is-off {
+  opacity: 0.38;
+}
+
+/* iconos de pausa/reanudar dibujados con CSS (los emoji salen naranjas en Android) */
+.ico-pause::before,
+.ico-play::before {
+  content: "";
+  display: block;
+}
+
+.ico-pause::before {
+  width: 12px;
+  height: 14px;
+  border-left: 4px solid currentColor;
+  border-right: 4px solid currentColor;
+}
+
+.ico-play::before {
+  width: 0;
+  height: 0;
+  margin-left: 3px;
+  border-left: 13px solid currentColor;
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+}
+
 /* ---------------- capa de inicio / pausa ---------------- */
 
 .overlay {
@@ -277,6 +326,41 @@ body {
   transform: translateY(1px);
 }
 
+/* selector de modo */
+
+.modes {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: #0b1322;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.mode {
+  appearance: none;
+  border: 0;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.mode.is-active {
+  background: linear-gradient(180deg, #143752, #0e2438);
+  color: #cdeaff;
+  box-shadow: inset 0 0 0 1px #1d4a6b;
+}
+
+.mode:active {
+  transform: translateY(1px);
+}
+
 .keys {
   list-style: none;
   margin: 2px 0 0;
@@ -327,6 +411,8 @@ kbd {
 
 .touch button {
   height: 52px;
+  display: grid;
+  place-items: center;
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 14px;

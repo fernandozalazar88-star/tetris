@@ -78,21 +78,37 @@
     board: document.getElementById('board'),
     hold: document.getElementById('hold'),
     next: document.getElementById('next'),
-    score: document.getElementById('score'),
-    level: document.getElementById('level'),
-    lines: document.getElementById('lines'),
-    best: document.getElementById('best'),
+    lbl1: document.getElementById('lbl-1'),
+    lbl2: document.getElementById('lbl-2'),
+    lbl3: document.getElementById('lbl-3'),
+    lbl4: document.getElementById('lbl-4'),
+    val1: document.getElementById('val-1'),
+    val2: document.getElementById('val-2'),
+    val3: document.getElementById('val-3'),
+    val4: document.getElementById('val-4'),
     overlay: document.getElementById('overlay'),
+    overlayTitle: document.getElementById('overlay-title'),
     overlayText: document.getElementById('overlay-text'),
     overlayBtn: document.getElementById('overlay-btn'),
+    hud: document.querySelector('.hud'),
+    modes: document.getElementById('modes'),
     mute: document.getElementById('mute'),
+    music: document.getElementById('music'),
     pause: document.getElementById('pause'),
+    pauseTouch: document.querySelector('.touch button[data-key="pause"]'),
     touch: document.getElementById('touch'),
     game: document.querySelector('.game'),
     panel: document.querySelector('.panel')
   };
 
   /* ------------------------- estado ------------------------- */
+
+  var MODE_MARATHON = 'marathon';
+  var MODE_SPRINT = 'sprint';
+  var SPRINT_LINES = 40;
+  var SPRINT_GRAVITY = 320;   // ms por fila, velocidad fija del sprint
+
+  var mode = MODE_MARATHON;
 
   var board;
   var current;          // pieza en juego
@@ -105,16 +121,22 @@
   var lines = 0;
   var level = 1;
   var combo = -1;
+  var elapsed = 0;      // ms jugados (sprint)
+  var lastTimerTick = 0;
 
   var best = 0;
+  var sprintBest = 0;
   try {
     best = parseInt(localStorage.getItem('tetris.best'), 10) || 0;
+    sprintBest = parseInt(localStorage.getItem('tetris.sprintBest'), 10) || 0;
   } catch (e) {
     best = 0;
+    sprintBest = 0;
   }
 
   var state = 'menu';   // menu | playing | clearing | paused | over
   var prevState = 'playing';
+  var needsRender = true;   // ahorro: solo dibujar cuando algo cambia
 
   var dropInterval = GRAVITY[0];
   var gravityTimer = 0;
@@ -221,6 +243,7 @@
     if (state !== 'playing' || !current) return false;
     if (collides(current.matrix, current.x + dx, current.y)) return false;
     current.x += dx;
+    needsRender = true;
     resetLockOnAction();
     if (playSound) sfx('move');
     return true;
@@ -230,6 +253,7 @@
     if (!current) return false;
     if (collides(current.matrix, current.x, current.y + 1)) return false;
     current.y++;
+    needsRender = true;
     return true;
   }
 
@@ -265,6 +289,7 @@
         p.rot = to;
         p.x += dx;
         p.y += dy;
+        needsRender = true;
         resetLockOnAction();
         sfx('rotate');
         return true;
@@ -280,6 +305,7 @@
       current.y++;
       cells++;
     }
+    needsRender = true;
     score += cells * 2;
     updateHUD();
     sfx('drop');
@@ -306,6 +332,7 @@
     }
 
     holdUsed = true;   // spawnNext() lo pone a false, por eso se asigna al final
+    needsRender = true;
     sfx('hold');
   }
 
@@ -320,6 +347,7 @@
     gravityTimer = 0;
     lockTimer = 0;
     lockResets = 0;
+    needsRender = true;
 
     if (collides(current.matrix, current.x, current.y)) {
       gameOver();
@@ -351,6 +379,7 @@
     }
 
     current = null;
+    needsRender = true;
     sfx('lock');
 
     if (full.length) {
@@ -376,45 +405,100 @@
     combo += 1;
     if (combo > 0) score += 50 * combo * level;
 
-    var nuevoNivel = Math.floor(lines / 10) + 1;
-    if (nuevoNivel !== level) {
-      level = nuevoNivel;
-      dropInterval = GRAVITY[Math.min(level - 1, GRAVITY.length - 1)];
+    if (mode === MODE_MARATHON) {
+      var nuevoNivel = Math.floor(lines / 10) + 1;
+      if (nuevoNivel !== level) {
+        level = nuevoNivel;
+        dropInterval = GRAVITY[Math.min(level - 1, GRAVITY.length - 1)];
+      }
     }
 
     clearingRows = null;
-    state = 'playing';
+    needsRender = true;
     updateHUD();
+
+    // en sprint se gana al llegar a 40 lineas
+    if (mode === MODE_SPRINT && lines >= SPRINT_LINES) {
+      sprintWin();
+      return;
+    }
+
+    state = 'playing';
     spawnNext();
+  }
+
+  function sprintWin() {
+    state = 'over';
+    current = null;
+    needsRender = true;
+    stopMusic();
+
+    if (!sprintBest || elapsed < sprintBest) {
+      sprintBest = elapsed;
+      try { localStorage.setItem('tetris.sprintBest', String(sprintBest)); } catch (e) { /* nada */ }
+    }
+
+    updateHUD();
+    showOverlay(
+      '¡Completado!',
+      '40 líneas en ' + formatTime(elapsed) + ' · ' + score + ' puntos',
+      'Jugar otra vez',
+      'start'
+    );
+    sfx('win');
   }
 
   function gameOver() {
     state = 'over';
     current = null;
+    needsRender = true;
 
-    if (score > best) {
+    stopMusic();
+
+    if (mode === MODE_MARATHON && score > best) {
       best = score;
       try { localStorage.setItem('tetris.best', String(best)); } catch (e) { /* sin almacenamiento */ }
     }
 
     updateHUD();
-    showOverlay(
-      'Fin del juego',
-      score + ' puntos · ' + lines + ' líneas · nivel ' + level,
-      'Jugar otra vez',
-      'start'
-    );
+
+    if (mode === MODE_SPRINT) {
+      showOverlay(
+        'Fin del juego',
+        Math.min(lines, SPRINT_LINES) + '/40 líneas · ' + formatTime(elapsed),
+        'Jugar otra vez',
+        'start'
+      );
+    } else {
+      showOverlay(
+        'Fin del juego',
+        score + ' puntos · ' + lines + ' líneas · nivel ' + level,
+        'Jugar otra vez',
+        'start'
+      );
+    }
     sfx('over');
   }
 
   function update(dt) {
     if (state === 'clearing') {
+      needsRender = true;               // el destello se anima
       clearTimer -= dt;
       if (clearTimer <= 0) finishClear();
       return;
     }
 
     if (state !== 'playing') return;
+
+    // cronómetro del sprint (se actualiza 20 veces por segundo, no cada frame)
+    if (mode === MODE_SPRINT) {
+      elapsed += dt;
+      var tick = Math.floor(elapsed / 50);
+      if (tick !== lastTimerTick) {
+        lastTimerTick = tick;
+        updateHUD();
+      }
+    }
 
     // auto-repetición del movimiento lateral
     if (dir !== 0) {
@@ -456,7 +540,9 @@
 
   /* ------------------------ partida ------------------------- */
 
-  function startGame() {
+  function startGame(nextMode) {
+    if (nextMode === MODE_SPRINT || nextMode === MODE_MARATHON) mode = nextMode;
+
     board = createBoard();
     bag = [];
     queue = [];
@@ -470,8 +556,10 @@
     lines = 0;
     level = 1;
     combo = -1;
+    elapsed = 0;
+    lastTimerTick = 0;
 
-    dropInterval = GRAVITY[0];
+    dropInterval = mode === MODE_SPRINT ? SPRINT_GRAVITY : GRAVITY[0];
     gravityTimer = 0;
     lockTimer = 0;
     lockResets = 0;
@@ -484,14 +572,19 @@
     dir = 0;
     dirTimer = 0;
 
+    updateModeUI();
     updateHUD();
     updatePauseIcon();
 
     // spawnNext() puede terminar la partida si el tablero está lleno
     state = 'playing';
     spawnNext();
+    needsRender = true;
 
-    if (state !== 'over') hideOverlay();
+    if (state !== 'over') {
+      hideOverlay();
+      startMusic();
+    }
 
     lastTime = performance.now();
   }
@@ -504,26 +597,39 @@
       heldRight = false;
       dir = 0;
       softDrop = false;
+      stopMusic();
       showOverlay('Pausa', 'La partida sigue donde la dejaste.', 'Continuar', 'resume');
     } else if (state === 'paused') {
       state = prevState === 'clearing' ? 'clearing' : 'playing';
       hideOverlay();
+      startMusic();
       lastTime = performance.now();
     }
     updatePauseIcon();
   }
 
   function updatePauseIcon() {
-    if (!el.pause) return;
-    el.pause.textContent = state === 'paused' ? '▶' : '⏸';
+    var pausado = state === 'paused';
+    var botones = [el.pause, el.pauseTouch];
+    for (var i = 0; i < botones.length; i++) {
+      var b = botones[i];
+      if (!b) continue;
+      b.classList.toggle('ico-play', pausado);
+      b.classList.toggle('ico-pause', !pausado);
+      b.setAttribute('aria-label', pausado ? 'Continuar' : 'Pausa');
+      b.setAttribute('title', pausado ? 'Continuar' : 'Pausa');
+    }
   }
 
   function showOverlay(title, text, btnLabel, action) {
+    el.overlayTitle.textContent = title;
     el.overlayText.textContent = text;
     el.overlayBtn.textContent = btnLabel;
     el.overlayBtn.dataset.action = action;
-    var h1 = el.overlay.querySelector('h1');
-    if (h1) h1.textContent = title;
+
+    // durante la pausa no tiene sentido cambiar de modo
+    el.modes.style.display = action === 'resume' ? 'none' : '';
+
     el.overlay.classList.add('show');
   }
 
@@ -533,11 +639,52 @@
 
   /* --------------------------- HUD -------------------------- */
 
+  function setStat(i, label, value) {
+    var l = el['lbl' + i];
+    var v = el['val' + i];
+    if (l && l.textContent !== label) l.textContent = label;
+    if (v && v.textContent !== value) v.textContent = value;
+  }
+
   function updateHUD() {
-    el.score.textContent = String(score);
-    el.level.textContent = String(level);
-    el.lines.textContent = String(lines);
-    el.best.textContent = String(Math.max(best, score));
+    if (mode === MODE_SPRINT) {
+      setStat(1, 'Tiempo', formatTime(elapsed));
+      setStat(2, 'Líneas', Math.min(lines, SPRINT_LINES) + '/' + SPRINT_LINES);
+      setStat(3, 'Puntos', String(score));
+      setStat(4, 'Mejor', sprintBest ? formatTime(sprintBest) : '--:--');
+    } else {
+      setStat(1, 'Puntos', String(score));
+      setStat(2, 'Nivel', String(level));
+      setStat(3, 'Líneas', String(lines));
+      setStat(4, 'Récord', String(Math.max(best, score)));
+    }
+  }
+
+  function pad2(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  // ms -> "1:23.45"
+  function formatTime(ms) {
+    if (!ms || ms < 0) return '0:00.00';
+    var cs = Math.floor(ms / 10);
+    var m = Math.floor(cs / 6000);
+    var sec = Math.floor((cs % 6000) / 100);
+    var c = cs % 100;
+    return m + ':' + pad2(sec) + '.' + pad2(c);
+  }
+
+  function updateModeUI() {
+    if (el.hud) {
+      if (mode === MODE_SPRINT) el.hud.classList.add('is-sprint');
+      else el.hud.classList.remove('is-sprint');
+    }
+    var botones = el.modes.querySelectorAll('.mode');
+    for (var i = 0; i < botones.length; i++) {
+      var b = botones[i];
+      if (b.dataset.mode === mode) b.classList.add('is-active');
+      else b.classList.remove('is-active');
+    }
   }
 
   /* ------------------------- dibujado ----------------------- */
@@ -753,25 +900,41 @@
   /* ---------------------- sonido (WebAudio) ----------------- */
 
   var audioCtx = null;
-  var muted = false;
-  try {
-    muted = localStorage.getItem('tetris.muted') === '1';
-  } catch (e) {
-    muted = false;
+  var musicBus = null;
+
+  var muted = readFlag('tetris.muted', false);          // efectos
+  var musicEnabled = !readFlag('tetris.musicOff', false);
+
+  function readFlag(key, def) {
+    try {
+      var v = localStorage.getItem(key);
+      if (v === null) return def;
+      return v === '1';
+    } catch (e) {
+      return def;
+    }
+  }
+
+  function writeFlag(key, value) {
+    try { localStorage.setItem(key, value ? '1' : '0'); } catch (e) { /* nada */ }
   }
 
   function ensureAudio() {
-    if (muted) return null;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended' && audioCtx.resume) audioCtx.resume();
+      if (audioCtx.state === 'suspended' && audioCtx.resume) {
+        var p = audioCtx.resume();
+        if (p && p.catch) p.catch(function () { /* sin gesto todavía */ });
+      }
       return audioCtx;
     } catch (e) {
       return null;
     }
   }
+
+  /* --- efectos --- */
 
   function tone(freq, dur, type, vol) {
     var ctx = ensureAudio();
@@ -803,6 +966,11 @@
         tone(520, 0.09, 'square', 0.045);
         setTimeout(function () { tone(680 + (n || 1) * 60, 0.1, 'square', 0.045); }, 70);
         break;
+      case 'win':
+        tone(523, 0.12, 'square', 0.05);
+        setTimeout(function () { tone(659, 0.12, 'square', 0.05); }, 110);
+        setTimeout(function () { tone(784, 0.2, 'square', 0.05); }, 220);
+        break;
       case 'over':
         tone(300, 0.18, 'sawtooth', 0.05);
         setTimeout(function () { tone(170, 0.32, 'sawtooth', 0.05); }, 150);
@@ -813,7 +981,128 @@
 
   function updateMuteIcon() {
     el.mute.textContent = muted ? '🔇' : '🔊';
-    el.mute.setAttribute('aria-label', muted ? 'Activar sonido' : 'Silenciar sonido');
+    el.mute.setAttribute('aria-label', muted ? 'Activar efectos' : 'Silenciar efectos');
+    el.mute.title = muted ? 'Efectos: no' : 'Efectos: sí';
+  }
+
+  /* --- música generativa (sin archivos, así el APK pesa poco) --- */
+
+  var MUSIC_BPM = 126;
+  var MUSIC_STEP = 60 / MUSIC_BPM / 4;          // duración de una semicorchea
+  var MUSIC_BASS = [110.00, 87.31, 130.81, 98.00];        // A2 F2 C3 G2
+  var MUSIC_CHORDS = [
+    [220.00, 261.63, 329.63],   // Am
+    [174.61, 220.00, 261.63],   // F
+    [261.63, 329.63, 392.00],   // C
+    [196.00, 246.94, 293.66]    // G
+  ];
+
+  var musicTimer = null;
+  var musicPlaying = false;
+  var musicNext = 0;
+  var musicStep = 0;
+
+  function musicOut() {
+    var ctx = audioCtx;
+    if (!ctx) return null;
+    if (!musicBus) {
+      musicBus = ctx.createGain();
+      musicBus.gain.value = 0.0001;
+      musicBus.connect(ctx.destination);
+    }
+    return musicBus;
+  }
+
+  function musicPlay(freq, when, dur, type, vol) {
+    var ctx = audioCtx;
+    var bus = musicBus;
+    if (!ctx || !bus) return;
+    try {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, when);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.linearRampToValueAtTime(vol, when + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+      o.connect(g);
+      g.connect(bus);
+      o.start(when);
+      o.stop(when + dur + 0.03);
+    } catch (e) { /* nada */ }
+  }
+
+  function musicSchedule(step, t) {
+    var bar = Math.floor(step / 16) % 4;
+    var s = step % 16;
+    var chord = MUSIC_CHORDS[bar];
+
+    // bajo
+    if (s === 0 || s === 8) musicPlay(MUSIC_BASS[bar], t, 0.36, 'triangle', 0.32);
+    if (s === 6 || s === 14) musicPlay(MUSIC_BASS[bar] * 2, t, 0.12, 'triangle', 0.10);
+
+    // arpegio
+    if (s % 2 === 0) {
+      var idx = ((s / 2) + (s >= 8 ? 1 : 0)) % 3;
+      musicPlay(chord[idx], t, 0.12, 'square', 0.085);
+    }
+
+    // pulso
+    if (s === 4 || s === 12) musicPlay(150, t, 0.06, 'sine', 0.16);
+  }
+
+  function musicTick() {
+    var ctx = audioCtx;
+    if (!ctx || !musicPlaying) return;
+    var horizon = ctx.currentTime + 0.30;
+    var guard = 0;
+    while (musicNext < horizon && guard++ < 24) {
+      if (musicNext < ctx.currentTime) musicNext = ctx.currentTime + 0.02;
+      musicSchedule(musicStep, musicNext);
+      musicStep = (musicStep + 1) % 64;
+      musicNext += MUSIC_STEP;
+    }
+  }
+
+  function startMusic() {
+    if (!musicEnabled) return;
+    if (!ensureAudio()) return;
+    musicOut();
+    if (!musicBus || musicPlaying) return;
+
+    musicPlaying = true;
+    musicStep = 0;
+    musicNext = audioCtx.currentTime + 0.08;
+    try {
+      musicBus.gain.cancelScheduledValues(audioCtx.currentTime);
+      musicBus.gain.setTargetAtTime(0.45, audioCtx.currentTime, 0.06);
+    } catch (e) {
+      musicBus.gain.value = 0.45;
+    }
+    if (!musicTimer) musicTimer = setInterval(musicTick, 80);
+  }
+
+  function stopMusic() {
+    musicPlaying = false;
+    if (musicTimer) {
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+    if (musicBus && audioCtx) {
+      try {
+        musicBus.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.05);
+      } catch (e) {
+        musicBus.gain.value = 0.0001;
+      }
+    }
+  }
+
+  function updateMusicIcon() {
+    if (!el.music) return;
+    if (musicEnabled) el.music.classList.remove('is-off');
+    else el.music.classList.add('is-off');
+    el.music.setAttribute('aria-label', musicEnabled ? 'Silenciar música' : 'Activar música');
+    el.music.title = musicEnabled ? 'Música: sí' : 'Música: no';
   }
 
   /* ------------------------ tamaño -------------------------- */
@@ -844,6 +1133,7 @@
       el.board.style.width = w + 'px';
       el.board.style.height = h + 'px';
       if (el.panel) el.panel.style.height = h + 'px';
+      needsRender = true;
     }
   }
 
@@ -960,7 +1250,11 @@
     lastTime = now;
 
     update(dt);
-    render();
+
+    if (needsRender) {
+      render();
+      needsRender = false;
+    }
 
     requestAnimationFrame(frame);
   }
@@ -970,10 +1264,13 @@
     queue = [];
     for (var i = 0; i < 5; i++) queue.push(popBag());
 
+    updateModeUI();
     updateHUD();
     updateMuteIcon();
+    updateMusicIcon();
     layoutBoard();
     bindTouchControls();
+    needsRender = true;
 
     el.overlayBtn.addEventListener('click', function () {
       var action = el.overlayBtn.dataset.action;
@@ -987,10 +1284,32 @@
 
     el.mute.addEventListener('click', function () {
       muted = !muted;
-      try { localStorage.setItem('tetris.muted', muted ? '1' : '0'); } catch (e) { /* nada */ }
+      writeFlag('tetris.muted', muted);
       updateMuteIcon();
       if (!muted) sfx('hold');
     });
+
+    el.music.addEventListener('click', function () {
+      musicEnabled = !musicEnabled;
+      writeFlag('tetris.musicOff', !musicEnabled);
+      updateMusicIcon();
+      if (musicEnabled) {
+        if (state === 'playing' || state === 'clearing') startMusic();
+      } else {
+        stopMusic();
+      }
+      sfx('hold');
+    });
+
+    var modeButtons = el.modes.querySelectorAll('.mode');
+    for (var m = 0; m < modeButtons.length; m++) {
+      modeButtons[m].addEventListener('click', function (e) {
+        mode = e.currentTarget.dataset.mode === MODE_SPRINT ? MODE_SPRINT : MODE_MARATHON;
+        updateModeUI();
+        updateHUD();
+        needsRender = true;
+      });
+    }
 
     el.pause.addEventListener('click', function () {
       el.pause.blur();
@@ -1012,13 +1331,30 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden && (state === 'playing' || state === 'clearing')) {
-        togglePause();
+      if (document.hidden) {
+        stopMusic();
+        if (audioCtx && audioCtx.suspend) {
+          try { audioCtx.suspend(); } catch (e) { /* nada */ }
+        }
+        if (state === 'playing' || state === 'clearing') togglePause();
       }
+    });
+
+    window.addEventListener('pagehide', function () {
+      stopMusic();
     });
 
     // Al cambiar de tamaño, recalcular el canvas después del layout.
     setTimeout(layoutBoard, 60);
+
+    // Usado por el APK: el botón "atrás" pausa en vez de cerrar si hay partida.
+    window.tetrisBack = function () {
+      if (state === 'playing' || state === 'clearing') {
+        togglePause();
+        return true;
+      }
+      return false;
+    };
 
     requestAnimationFrame(frame);
   }
