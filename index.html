@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070b14" />
+  <title>Tetris</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <header class="hud">
+    <div class="stat">
+      <span class="label">Puntos</span>
+      <span class="value" id="score">0</span>
+    </div>
+    <div class="stat">
+      <span class="label">Nivel</span>
+      <span class="value" id="level">1</span>
+    </div>
+    <div class="stat">
+      <span class="label">Líneas</span>
+      <span class="value" id="lines">0</span>
+    </div>
+    <div class="stat">
+      <span class="label">Récord</span>
+      <span class="value" id="best">0</span>
+    </div>
+    <div class="actions">
+      <button type="button" id="mute" class="icon" aria-label="Activar o silenciar sonido" title="Sonido">🔊</button>
+      <button type="button" id="pause" class="icon" aria-label="Pausa" title="Pausa">⏸</button>
+    </div>
+  </header>
+
+  <main class="game">
+    <div class="stage">
+      <div class="board-wrap">
+        <canvas id="board" aria-label="Tablero de Tetris"></canvas>
+
+        <div class="overlay show" id="overlay">
+          <div class="card">
+            <h1>TETRIS</h1>
+            <p id="overlay-text">Completa líneas y evita que la pila llegue arriba.</p>
+            <button type="button" id="overlay-btn" class="btn" data-action="start">Jugar</button>
+            <ul class="keys">
+              <li><kbd>←</kbd><kbd>→</kbd> mover</li>
+              <li><kbd>↓</kbd> bajar</li>
+              <li><kbd>↑</kbd> girar</li>
+              <li><kbd>espacio</kbd> soltar</li>
+              <li><kbd>C</kbd> guardar</li>
+              <li><kbd>P</kbd> pausa</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <section class="box">
+        <h2>Guardar</h2>
+        <canvas id="hold"></canvas>
+      </section>
+      <section class="box grow">
+        <h2>Siguiente</h2>
+        <canvas id="next"></canvas>
+      </section>
+    </aside>
+  </main>
+
+  <div class="touch" id="touch">
+    <button type="button" data-key="left" aria-label="Izquierda">◀</button>
+    <button type="button" data-key="down" aria-label="Bajar">▼</button>
+    <button type="button" data-key="right" aria-label="Derecha">▶</button>
+    <button type="button" data-key="rotcw" aria-label="Girar derecha">⟳</button>
+    <button type="button" data-key="rotccw" aria-label="Girar izquierda">⟲</button>
+    <button type="button" data-key="drop" aria-label="Soltar">⤓</button>
+    <button type="button" data-key="hold" aria-label="Guardar pieza">⇄</button>
+    <button type="button" data-key="pause" aria-label="Pausa">⏸</button>
+  </div>
+
+  <script src="tetris.js"></script>
+</body>
+</html>
